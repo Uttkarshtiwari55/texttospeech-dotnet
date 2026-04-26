@@ -1,0 +1,144 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Text to Speech with AWS Polly</title>
+</head>
+<body>
+    <button class="dark-toggle" onclick="toggleDarkMode()">Toggle Dark Mode</button>
+
+    <h2>Text to Speech Converter With AWS</h2>
+
+    <textarea id="text" rows="5" cols="50" placeholder="Enter your text here"></textarea>
+
+
+<div id="voiceInfo" class="voice-info-box">
+    <h4>Detection Result</h4>
+    <p>Detected Language: <span id="languageName" class="highlight">Not detected</span></p>
+    <p>Detected Voice: <span id="voiceName" class="highlight">Not detected</span></p>
+</div>
+
+
+    <br>
+
+
+    <button onclick="convertTextToSpeech()">Convert</button>
+
+    <div id="spinner"></div>
+   
+    <div class="translated-text" id="translatedText"></div>
+
+    <audio id="audio" controls></audio>
+
+    </div>
+
+    <div class="info-panel">
+        <div class="info-box">
+            <h3>AWS Lambda</h3>
+            <p>Lambda lets you run backend code without managing servers. It processes your text and orchestrates Polly, Translate, and Comprehend services.</p>
+        </div>
+        <div class="info-box">
+            <h3>Amazon Polly</h3>
+            <p>Polly converts text to lifelike speech using advanced deep learning models. You get realistic audio in various languages and voices.</p>
+        </div>
+        <div class="info-box">
+            <h3>Amazon Comprehend</h3>
+            <p>Comprehend automatically detects the input language, helping decide which voice or translation to apply for your input text.</p>
+        </div>
+        <button class="dark-toggle" onclick="toggleDarkMode()">Toggle Dark Mode</button>
+    </div>
+
+    <br>
+    <br>
+
+    <script>
+        function toggleDarkMode() {
+          document.body.classList.toggle("dark-mode");
+        }
+
+        function getLanguageName(code) {
+          const map = {
+            en: "English",
+            hi: "Hindi",
+            fr: "French",
+            ja: "Japanese",
+            ko: "Korean",
+            pt: "Portuguese",
+            es: "Spanish",
+            de: "German",
+            it: "Italian"
+          };
+          return map[code] || code;
+        }
+
+        async function convertTextToSpeech() {
+          const text = document.getElementById("text").value.trim();
+          const audioElement = document.getElementById("audio");
+          const spinner = document.getElementById("spinner");
+          const translatedTextDiv = document.getElementById("translatedText");
+          const voiceNameElement = document.getElementById("voiceName");
+          const languageNameElement = document.getElementById("languageName");
+
+          if (!text) {
+            alert("Please enter some text.");
+            return;
+          }
+
+          audioElement.src = "";
+          translatedTextDiv.innerText = "";
+          spinner.style.display = "block";
+
+          try {
+            const response = await fetch("https://pmc4h2kpyk.execute-api.us-east-1.amazonaws.com/devproj/TextToSpeechConverter", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ text })  // no more voiceId from client side
+            });
+
+            const data = await response.json();
+            console.log("API Response:", data);
+            spinner.style.display = "none";
+
+            if (data.audio) {
+              audioElement.src = "data:audio/mp3;base64," + data.audio;
+              audioElement.play();
+            }
+
+            if (data.voiceId && voiceNameElement) {
+              voiceNameElement.textContent = data.voiceId;
+            }
+
+            if (data.languageCode && languageNameElement) {
+              languageNameElement.textContent = getLanguageName(data.languageCode);
+        }
+
+            if (data.translatedText) {
+              translatedTextDiv.innerText = `Translation: ${data.translatedText}`;
+            }
+
+            if (!data.audio && !data.error) {
+              alert("No audio returned. Check your backend.");
+            }
+
+            if (data.error) {
+              alert("Error: " + data.error);
+            }
+
+          } catch (err) {
+            spinner.style.display = "none";
+            alert("API error: " + err.message);
+          }
+        }
+    </script>
+
+   
+</body>
+</html>
